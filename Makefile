@@ -39,6 +39,7 @@ MessengerPlus_FILES = \
 	src/Features/MessengerPlus/MSGPPlusHooks.xm \
 	src/Features/Notifications/MSGPNotificationDedup.m \
 	src/Features/Notifications/MSGPNotificationHooks.xm \
+	src/Features/Notifications/MSGPNotificationSoundController.m \
 	src/Features/Onboarding/MSGPWelcomeController.m \
 	src/Features/Privacy/MSGPScreenshotHooks.xm \
 	src/Features/Stories/MSGPStoryHooks.xm \
@@ -88,7 +89,7 @@ MSGP_INCLUDE_DIRS = \
 MessengerPlus_CFLAGS  = -fobjc-arc -Wno-deprecated-declarations \
 	-DMSGP_VERSION='@"$(MSGP_VERSION)"' \
 	$(addprefix -I,$(MSGP_INCLUDE_DIRS))
-MessengerPlus_FRAMEWORKS = UIKit Foundation Photos PhotosUI QuartzCore CoreGraphics CoreText AVFoundation CoreMedia Security WebKit UserNotifications
+MessengerPlus_FRAMEWORKS = UIKit Foundation Photos PhotosUI QuartzCore CoreGraphics CoreText AVFoundation CoreMedia Security WebKit UserNotifications UniformTypeIdentifiers
 
 include $(THEOS_MAKE_PATH)/tweak.mk
 

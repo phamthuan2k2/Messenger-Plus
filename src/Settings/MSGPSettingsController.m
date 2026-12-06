@@ -18,6 +18,7 @@
 #import "MSGPAppIconController.h"
 #import "MSGPCacheCleaner.h"
 #import "MSGPLanguageController.h"
+#import "MSGPNotificationSoundController.h"
 #import "MSGPUpdateChecker.h"
 #import "MSGPWelcomeController.h"
 #import "MSGPPrefs.h"
@@ -60,6 +61,7 @@ static NSString *const kActionReset   = @"reset";
 static NSString *const kActionSuspend = @"suspend";
 static NSString *const kActionAppIcon = @"appIcon";
 static NSString *const kActionLanguage   = @"language";
+static NSString *const kActionNotificationSounds = @"notificationSounds";
 static NSString *const kActionClearCache = @"clearCache";
 static NSString *const kActionCacheSchedule = @"cacheSchedule";
 static NSString *const kActionTabBarStyle   = @"tabBarStyle";
@@ -400,6 +402,7 @@ static UIImage *MSGPSettingsIcon(NSString *name) {
                            row[kRowCategory] != nil ||
                            [row[kRowKey] isEqualToString:kActionAppIcon] ||
                            [row[kRowKey] isEqualToString:kActionLanguage] ||
+                           [row[kRowKey] isEqualToString:kActionNotificationSounds] ||
                            [row[kRowKey] isEqualToString:kActionWelcome];
         if (showChevron) {
             UIImageView *chevron = [[UIImageView alloc] initWithImage:
@@ -695,6 +698,7 @@ static NSArray<NSDictionary *> *MSGPCategoryCatalog(void) {
                 MSGPSwitchRow(MSGPKeyLinksInSafari, MSGPL(@"row.linksinsafari.title"),
                               MSGPL(@"row.linksinsafari.desc"), @"safari.fill"),
                 MSGPActionRow(kActionLanguage, MSGPL(@"row.language.title"), nil, @"globe", NO),
+                MSGPActionRow(kActionNotificationSounds, MSGPL(@"sounds.title"), MSGPL(@"sounds.summary"), @"bell.fill", NO),
             ]),
             MSGPSection(nil, @[
                 MSGPSwitchRow(MSGPKeyAutoClearCache, MSGPL(@"row.autoclear.title"), nil,
@@ -805,6 +809,8 @@ static NSArray<NSDictionary *> *MSGPCategories(void) {
     } else if ([action isEqualToString:kActionLanguage]) {
         [self.navigationController pushViewController:[[MSGPLanguageController alloc] init]
                                              animated:YES];
+    } else if ([action isEqualToString:kActionNotificationSounds]) {
+        [self.navigationController pushViewController:[[MSGPNotificationSoundController alloc] initWithStyle:UITableViewStyleInsetGrouped] animated:YES];
     } else if ([action isEqualToString:kActionClearCache]) {
         [self clearCache];
     } else if ([action isEqualToString:kActionCacheSchedule]) {

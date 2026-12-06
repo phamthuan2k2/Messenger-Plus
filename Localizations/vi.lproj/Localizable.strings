@@ -33,6 +33,14 @@
 "info.telegram" = "Telegram";
 "logs.recordedlines" = "Số dòng đã ghi";
 "nav.settings" = "Cài đặt";
+"sounds.title" = "Âm thông báo";
+"sounds.summary" = "Thay âm Messenger bằng âm thanh từ Tệp";
+"sounds.custom" = "Âm tùy chỉnh · chạm để thay";
+"sounds.default" = "Âm gốc · chạm để chọn tệp";
+"sounds.restore" = "Khôi phục âm gốc";
+"sounds.error" = "Không thể nhập âm thanh";
+"sounds.failed" = "Hãy chọn tệp âm thanh hợp lệ và thử lại.";
+"sounds.footer" = "Chọn một âm để nhập tệp. Ứng dụng dùng 29 giây đầu tiên. Nhấn × để khôi phục âm gốc.";
 "reset.confirm" = "Đặt lại";
 "reset.message" = "Tất cả tùy chọn sẽ trở về mặc định.";
 "reset.title" = "Đặt lại cài đặt?";
