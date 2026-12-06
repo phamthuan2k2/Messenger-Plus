@@ -7,6 +7,7 @@
 #import "MSGPNotificationDedup.h"
 #import <objc/runtime.h>
 #include <stdlib.h>
+#include <string.h>
 
 // Record only runtime method metadata, never messages, contact names, or audio.
 // Called again as frameworks load so the classes need not exist at startup.
@@ -31,6 +32,47 @@ static void MSGPDescribeSoundClass(Class cls) {
     }
     free(ivars);
 }
+
+// Read only ivars whose runtime encoding matches the expected object type.
+static id MSGPSoundObjectIvar(id instance, const char *name, const char *expected) {
+    Ivar ivar = class_getInstanceVariable(object_getClass(instance), name);
+    const char *encoding = ivar ? ivar_getTypeEncoding(ivar) : NULL;
+    if (!encoding || strcmp(encoding, expected) != 0) return nil;
+    return object_getIvar(instance, ivar);
+}
+
+%group MSGPSoundSelectionProbe
+
+%hook MSGNotificationSoundSelectionViewController
+
+- (void)viewDidLoad {
+    %orig;
+    id key = MSGPSoundObjectIvar(self, "_threadKey", "@\"NSNumber\"");
+    id serverKey = MSGPSoundObjectIvar(self, "_serverThreadKey", "@\"NSNumber\"");
+    id options = MSGPSoundObjectIvar(self, "_soundOptions", "@\"NSArray\"");
+    if (![key isKindOfClass:NSNumber.class]) key = nil;
+    if (![serverKey isKindOfClass:NSNumber.class]) serverKey = nil;
+    if (![options isKindOfClass:NSArray.class]) options = nil;
+    MSGPDiag(@"sound-probe", @"selection thread=%@ server=%@ count=%lu",
+             key ?: @"none", serverKey ?: @"none", (unsigned long)[options count]);
+    NSMutableSet *classes = [NSMutableSet set];
+    for (id option in (NSArray *)options) {
+        NSString *name = NSStringFromClass([option class]);
+        if ([option isKindOfClass:NSNumber.class]) {
+            MSGPDiag(@"sound-probe", @"option number=%@", option);
+        }
+        if (name && ![classes containsObject:name]) {
+            [classes addObject:name];
+            MSGPDiag(@"sound-probe", @"option class=%@", name);
+            if ([name hasPrefix:@"MSG"] || [name hasPrefix:@"LS"]) {
+                MSGPDescribeSoundClass([option class]);
+            }
+        }
+    }
+}
+
+%end
+%end
 
 %group MSGPNotificationDedup
 
@@ -62,6 +104,10 @@ void MSGPInitNotificationHooks(void) {
     Class selector = objc_getClass("MSGNotificationSoundSelectionViewController");
     if (selector) {
         MSGP_ONCE(gSoundSelectorProbe) { MSGPDescribeSoundClass(selector); }
+        Method viewDidLoad = class_getInstanceMethod(selector, @selector(viewDidLoad));
+        if (viewDidLoad && strcmp(method_getTypeEncoding(viewDidLoad), "v16@0:8") == 0) {
+            MSGP_ONCE(gSoundSelectionProbe) { %init(MSGPSoundSelectionProbe); }
+        }
     }
     Class option = objc_getClass("MSGNotificationSoundOption");
     if (option) {
