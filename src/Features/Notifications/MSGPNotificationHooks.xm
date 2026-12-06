@@ -21,6 +21,15 @@ static void MSGPDescribeSoundClass(Class cls) {
                  sel_getName(selector), types ?: "?");
     }
     free(methods);
+    unsigned int ivarCount = 0;
+    Ivar *ivars = class_copyIvarList(cls, &ivarCount);
+    for (unsigned int i = 0; i < ivarCount; i++) {
+        const char *name = ivar_getName(ivars[i]);
+        const char *type = ivar_getTypeEncoding(ivars[i]);
+        MSGPDiag(@"sound-probe", @"ivar %s %s %s", class_getName(cls),
+                 name ?: "?", type ?: "?");
+    }
+    free(ivars);
 }
 
 %group MSGPNotificationDedup
@@ -57,5 +66,13 @@ void MSGPInitNotificationHooks(void) {
     Class option = objc_getClass("MSGNotificationSoundOption");
     if (option) {
         MSGP_ONCE(gSoundOptionProbe) { MSGPDescribeSoundClass(option); }
+    }
+    Class info = objc_getClass("MSGNotificationSoundInfo");
+    if (info) {
+        MSGP_ONCE(gSoundInfoProbe) { MSGPDescribeSoundClass(info); }
+    }
+    Class context = objc_getClass("LSThreadDetailsContext");
+    if (context) {
+        MSGP_ONCE(gSoundContextProbe) { MSGPDescribeSoundClass(context); }
     }
 }
