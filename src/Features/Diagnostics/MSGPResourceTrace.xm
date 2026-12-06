@@ -3,6 +3,8 @@
 #import <Foundation/Foundation.h>
 #import "MSGPlus.h"
 #import "MSGPTrace.h"
+#import <objc/runtime.h>
+#include <string.h>
 
 static NSTimeInterval gMSGPResourceTraceStart;
 static NSUInteger gMSGPResourceTraceCount;
@@ -93,11 +95,52 @@ static void MSGPResourceEnd(NSUInteger identifier, NSURLResponse *response, NSEr
 %end
 %end
 
+// Observe the blocking screen's state on the main queue without calling any
+// private methods or logging the selected language context and its contents.
+static void MSGPTraceLanguageState(id controller, NSString *phase) {
+    Class cls = object_getClass(controller);
+    Ivar state = class_getInstanceVariable(cls, "_downloadState");
+    Ivar retries = class_getInstanceVariable(cls, "_retriesCount");
+    if (!state || !retries || strcmp(ivar_getTypeEncoding(state), "Q") != 0 ||
+        strcmp(ivar_getTypeEncoding(retries), "i") != 0) {
+        MSGPDiag(@"language-probe", @"%@ state layout unavailable", phase);
+        return;
+    }
+    uint64_t stateValue = 0;
+    int retryValue = 0;
+    const uint8_t *base = (const uint8_t *)(__bridge const void *)controller;
+    memcpy(&stateValue, base + ivar_getOffset(state), sizeof(stateValue));
+    memcpy(&retryValue, base + ivar_getOffset(retries), sizeof(retryValue));
+    MSGPDiag(@"language-probe", @"%@ state=%llu retries=%d", phase,
+             (unsigned long long)stateValue, retryValue);
+}
+
+%group MSGPLanguageStateTrace
+%hook MSGLanguagePackBlockingViewController
+- (void)loadView {
+    %orig;
+    MSGPTraceLanguageState(self, @"opened");
+    __weak id weakController = self;
+    for (NSNumber *delay in @[@1, @5, @15, @45, @90]) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay.doubleValue * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            id controller = weakController;
+            if (controller) MSGPTraceLanguageState(controller, [NSString stringWithFormat:@"after_%@s", delay]);
+        });
+    }
+}
+%end
+%end
+
 void MSGPInitResourceTrace(void) {
     MSGP_ONCE(gResourceTrace) {
         gMSGPResourceTraceLock = [NSObject new];
         gMSGPResourceTraceStart = NSProcessInfo.processInfo.systemUptime;
         %init(MSGPResourceTrace);
         MSGPDiag(@"resource", @"startup tracing enabled for 300 seconds (up to 250 requests); NSURLSession only");
+    }
+    Class blocker = objc_getClass("MSGLanguagePackBlockingViewController");
+    Method loadView = blocker ? class_getInstanceMethod(blocker, @selector(loadView)) : NULL;
+    if (loadView && strcmp(method_getTypeEncoding(loadView), "v16@0:8") == 0) {
+        MSGP_ONCE(gLanguageStateTrace) { %init(MSGPLanguageStateTrace); }
     }
 }
