@@ -88,6 +88,11 @@ static void MSGPApplyTabBarStyle(UIView *bar) {
     MSGPTabBarLayers(bar, &container, &fill);
     if (!container) return;
 
+    // UIKit forbids inserting subviews directly into a UIVisualEffectView.
+    // Messenger can change its view hierarchy between releases; when the
+    // shape heuristic finds an effect view, leave its native styling intact.
+    if ([container isKindOfClass:UIVisualEffectView.class]) return;
+
     UIVisualEffectView *glass = (UIVisualEffectView *)[container viewWithTag:MSGPTabBarGlassTag];
 
     if ([style isEqualToString:@"grey"]) {
