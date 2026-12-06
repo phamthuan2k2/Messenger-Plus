@@ -34,6 +34,7 @@ MessengerPlus_FILES = \
 	src/Features/AppIcons/MSGPAppIconController.m \
 	src/Features/AppIcons/MSGPAppIconHooks.xm \
 	src/Features/Cache/MSGPCacheCleaner.m \
+	src/Features/Diagnostics/MSGPResourceTrace.xm \
 	src/Features/Language/MSGPLanguageController.m \
 	src/Features/Links/MSGPLinkHooks.xm \
 	src/Features/Media/MSGPMediaHooks.xm \

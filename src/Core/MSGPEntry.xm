@@ -19,9 +19,11 @@ extern void MSGPInitReadReceiptHooks(void);
 extern void MSGPInitScreenshotHooks(void);
 extern void MSGPInitLinkHooks(void);
 extern void MSGPInitNotificationHooks(void);
+extern void MSGPInitResourceTrace(void);
 
 /// Safe to call repeatedly: every group latches itself with MSGP_ONCE.
 static void MSGPInstallHooks(void) {
+    MSGPInitResourceTrace();
     MSGPInitChromeHooks();
     MSGPInitUniversalHooks();
     MSGPInitAppIconHooks();
