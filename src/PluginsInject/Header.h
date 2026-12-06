@@ -34,6 +34,7 @@ extern NSURL *getAppGroupPathIfExists();
 extern BOOL msgpProcessHoldsAppGroup(NSString *group);
 extern BOOL msgpProcessHoldsKeychainGroup(NSString *group);
 extern BOOL msgpProcessHasOriginalEntitlements(void);
+extern BOOL msgpProcessHasEntitlement(NSString *key);
 extern BOOL msgpShouldLeaveAppGroupAlone(NSString *group);
 
 @interface LSBundleProxy: NSObject

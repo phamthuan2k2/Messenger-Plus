@@ -351,3 +351,18 @@ BOOL msgpProcessHasOriginalEntitlements(void) {
 BOOL msgpShouldLeaveAppGroupAlone(NSString *group) {
 	return msgpProcessHasOriginalEntitlements() || msgpProcessHoldsAppGroup(group);
 }
+
+// Whether this process's signature carries the entitlement at all.
+BOOL msgpProcessHasEntitlement(NSString *key) {
+	MSGPSecTaskRef task = SecTaskCreateFromSelf(NULL);
+	if (!task) {
+		return NO;
+	}
+	CFTypeRef value = SecTaskCopyValueForEntitlement(task, (__bridge CFStringRef)key, NULL);
+	CFRelease(task);
+	BOOL held = value && !CFEqual(value, kCFBooleanFalse);
+	if (value) {
+		CFRelease(value);
+	}
+	return held;
+}

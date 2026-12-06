@@ -25,13 +25,14 @@ static NSString *const kSuiteName = @"com.shajon.msgplus";
 }
 
 + (NSDictionary<NSString *, id> *)defaultValues {
-    // A fresh install arrives with the features already on.
+    // A fresh install arrives with the features already on, apart from those
+    // whose effect reaches the account rather than this device.
     return @{
         MSGPKeyHideMetaAI : @YES,
         MSGPKeyHideAlsoFromMeta : @YES,
-        // The one exception: this turns on paid subscriber UI the servers have
-        // not granted, and acting on such a perk can get the account flagged,
-        // so it stays a deliberate opt-in behind its confirmation.
+        // This turns on paid subscriber UI the servers have not granted, and
+        // acting on such a perk can get the account flagged, so it stays a
+        // deliberate opt-in behind its confirmation.
         MSGPKeyMetaPlus : @NO,
         MSGPKeyWatchStoriesAnonymously : @YES,
         MSGPKeyHideReplyBar : @YES,
@@ -41,6 +42,13 @@ static NSString *const kSuiteName = @"com.shajon.msgplus";
         MSGPKeyUploadHDPhotos : @YES,
         MSGPKeyUnlimitedViewOnce : @YES,
         MSGPKeySaveOnLongPress : @YES,
+        MSGPKeyDownloadHDMedia : @YES,
+        // A tap on a call button places a real call, so the guard that stops it
+        // is the user's to switch on.
+        MSGPKeyCallConfirmation : @NO,
+        // Withholding a read receipt changes what other people are told, so it
+        // is the user's call to make rather than a default.
+        MSGPKeyReadChatsAnonymously : @NO,
         MSGPKeyNoScreenshotDetection : @YES,
         MSGPKeyAllowScreenCapture : @YES,
         // The automatic sweep is the schedule, not every launch: a launch sweep

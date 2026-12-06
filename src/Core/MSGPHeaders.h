@@ -33,6 +33,11 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 
 /// The chat's media viewer: the open gate, and the native save.
+/// The URL a piece of media was loaded from: one bundle per quality.
+@interface LSMediaURLInfoBundle : NSObject
+@property (nonatomic, copy) NSURL *mediaURL;
+@end
+
 @interface LSMediaViewController : UIViewController
 - (void)markViewOnceMessageAsOpened:(nullable id)message;   // "v24@0:8@16"
 - (BOOL)canSaveMedia;                                       // "B16@0:8"
@@ -54,6 +59,12 @@ NS_ASSUME_NONNULL_BEGIN
 /// The in-chat "X took a screenshot" admin message.
 @interface MSGMessageListViewController : UIViewController
 - (void)_handleUserDidTakeScreenshot:(nullable id)notification;   // "v24@0:8@16"
+@end
+
+/// Every call button in the app; its inner control sends -handleButtonTap.
+@interface LSRTCCallButton : UIView
+@property (nonatomic, getter=isAudioCallButton) BOOL audioCallButton;  // video when NO
+- (void)handleButtonTap;                                          // "v16@0:8"
 @end
 
 @interface MSGEphemeralMediaViewController : UIViewController

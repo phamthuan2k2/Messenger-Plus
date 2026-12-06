@@ -28,6 +28,7 @@ MessengerPlus_FILES = \
 	src/UI/Sheet/MSGPSheetPresenter.m \
 	src/UI/Sheet/MSGPSheetController.m \
 	src/UI/Sheet/MSGPDetentPresentationController.m \
+	src/Settings/MSGPSearchBar.m \
 	src/Settings/MSGPSettingsController.m \
 	src/Features/AppChrome/MSGPChromeHooks.xm \
 	src/Features/AppIcons/MSGPAppIconController.m \
@@ -36,11 +37,13 @@ MessengerPlus_FILES = \
 	src/Features/Language/MSGPLanguageController.m \
 	src/Features/Links/MSGPLinkHooks.xm \
 	src/Features/Media/MSGPMediaHooks.xm \
-	src/Features/MessengerPlus/MSGPPlusHooks.xm \
+	src/Features/FacebookPlus/MSGPFacebookPlusHooks.xm \
 	src/Features/Notifications/MSGPNotificationDedup.m \
 	src/Features/Notifications/MSGPNotificationHooks.xm \
 	src/Features/Notifications/MSGPNotificationSoundController.m \
 	src/Features/Onboarding/MSGPWelcomeController.m \
+	src/Features/Confirmation/MSGPConfirmHooks.xm \
+	src/Features/Privacy/MSGPReadReceiptHooks.xm \
 	src/Features/Privacy/MSGPScreenshotHooks.xm \
 	src/Features/Stories/MSGPStoryHooks.xm \
 	src/Features/TabBar/MSGPTabBarHooks.xm \
@@ -73,10 +76,11 @@ MSGP_INCLUDE_DIRS = \
 	src/Features/AppChrome \
 	src/Features/AppIcons \
 	src/Features/Cache \
+	src/Features/Confirmation \
 	src/Features/Language \
 	src/Features/Links \
 	src/Features/Media \
-	src/Features/MessengerPlus \
+	src/Features/FacebookPlus \
 	src/Features/Notifications \
 	src/Features/Onboarding \
 	src/Features/Privacy \

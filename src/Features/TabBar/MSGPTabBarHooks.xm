@@ -58,11 +58,14 @@ static void MSGPRoundAsCapsule(UIView *view) {
     view.layer.cornerRadius = kMSGPTabBarRadius;
 }
 
-/// The container that carries the border, and the view inside it that carries
-/// the fill. Found by shape rather than by class name: the container is the
-/// bar-sized subview, and the fill is the plain UIView inside it.
-static void MSGPTabBarLayers(UIView *bar, UIView **container, UIView **fill) {
+/// The container that carries the border, the host that takes our glass, and
+/// the view inside it that carries the fill. Found by shape rather than by
+/// class name: the container is the bar-sized subview, and the fill is the
+/// plain UIView inside it. On iOS 26 the container can be a UIVisualEffectView,
+/// which keeps its children in contentView and asserts on a direct addSubview:.
+static void MSGPTabBarLayers(UIView *bar, UIView **container, UIView **host, UIView **fill) {
     *container = nil;
+    *host = nil;
     *fill = nil;
 
     for (UIView *view in bar.subviews) {
@@ -70,7 +73,9 @@ static void MSGPTabBarLayers(UIView *bar, UIView **container, UIView **fill) {
         if (view.tag == MSGPTabBarGlassTag) continue;
 
         *container = view;
-        for (UIView *child in view.subviews) {
+        *host = [view isKindOfClass:UIVisualEffectView.class]
+                    ? ((UIVisualEffectView *)view).contentView : view;
+        for (UIView *child in (*host).subviews) {
             if (child.tag != MSGPTabBarGlassTag &&
                 CGSizeEqualToSize(child.bounds.size, view.bounds.size)) {
                 *fill = child;
@@ -84,16 +89,12 @@ static void MSGPTabBarLayers(UIView *bar, UIView **container, UIView **fill) {
 static void MSGPApplyTabBarStyle(UIView *bar) {
     NSString *style = [MSGPPrefs.shared stringForKey:MSGPKeyTabBarStyle];
     UIView *container = nil;
+    UIView *host = nil;
     UIView *fill = nil;
-    MSGPTabBarLayers(bar, &container, &fill);
+    MSGPTabBarLayers(bar, &container, &host, &fill);
     if (!container) return;
 
-    // UIKit forbids inserting subviews directly into a UIVisualEffectView.
-    // Messenger can change its view hierarchy between releases; when the
-    // shape heuristic finds an effect view, leave its native styling intact.
-    if ([container isKindOfClass:UIVisualEffectView.class]) return;
-
-    UIVisualEffectView *glass = (UIVisualEffectView *)[container viewWithTag:MSGPTabBarGlassTag];
+    UIVisualEffectView *glass = (UIVisualEffectView *)[host viewWithTag:MSGPTabBarGlassTag];
 
     if ([style isEqualToString:@"grey"]) {
         // Messenger's own look: put back anything we took away.
@@ -111,9 +112,9 @@ static void MSGPApplyTabBarStyle(UIView *bar) {
             glass.tag = MSGPTabBarGlassTag;
             glass.userInteractionEnabled = NO;
             MSGPRoundAsCapsule(glass);
-            [container insertSubview:glass atIndex:0];
+            [host insertSubview:glass atIndex:0];
         }
-        glass.frame = container.bounds;
+        glass.frame = host.bounds;
         glass.autoresizingMask =
             UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
         return;
@@ -200,8 +201,7 @@ static void MSGPApplyTabHiding(UIView *bar) {
 
 - (void)layoutSubviews {
     %orig;
-    MSGPApplyTabBarStyle(self);
-    MSGPApplyTabHiding(self);
+    MSGP_GUARD(@"tabbar", MSGPApplyTabBarStyle(self); MSGPApplyTabHiding(self));
 }
 
 %end

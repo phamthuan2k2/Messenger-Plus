@@ -12,6 +12,7 @@
 #import "MSGPHeaders.h"
 #import "MSGPCacheCleaner.h"
 #import "MSGPSettingsController.h"
+#import "MSGPTrace.h"
 #import "MSGPUpdateChecker.h"
 #import "MSGPWelcomeController.h"
 
@@ -59,23 +60,26 @@ static const void *kMSGPWordmarkGestureKey = &kMSGPWordmarkGestureKey;
 - (void)layoutSubviews {
     %orig;
 
-    self.userInteractionEnabled = YES;
-    if (!objc_getAssociatedObject(self, kMSGPWordmarkGestureKey)) {
-        MSGPSettingsGesture *gesture =
-            [[MSGPSettingsGesture alloc] initWithTarget:MSGPSettingsTarget.shared
-                                                 action:@selector(handleLongPress:)];
-        gesture.minimumPressDuration = 0.5;
-        gesture.cancelsTouchesInView = NO;
-        [self addGestureRecognizer:gesture];
-        objc_setAssociatedObject(self, kMSGPWordmarkGestureKey, gesture, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    }
+    MSGP_GUARD(@"chrome",
+        self.userInteractionEnabled = YES;
+        if (!objc_getAssociatedObject(self, kMSGPWordmarkGestureKey)) {
+            MSGPSettingsGesture *gesture =
+                [[MSGPSettingsGesture alloc] initWithTarget:MSGPSettingsTarget.shared
+                                                     action:@selector(handleLongPress:)];
+            gesture.minimumPressDuration = 0.5;
+            gesture.cancelsTouchesInView = NO;
+            [self addGestureRecognizer:gesture];
+            objc_setAssociatedObject(self, kMSGPWordmarkGestureKey, gesture,
+                                     OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
 
-    MSGP_ONCE(gBootstrapped) {
-        MSGPLog(@"chat list is up");
-        [MSGPCacheCleaner clearCachesAtLaunchIfDue];
-        [MSGPWelcomeController presentIfNeeded];
-        [MSGPUpdateChecker checkOnLaunch];
-    }
+        MSGP_ONCE(gBootstrapped) {
+            MSGPLog(@"chat list is up");
+            [MSGPCacheCleaner clearCachesAtLaunchIfDue];
+            [MSGPWelcomeController presentIfNeeded];
+            [MSGPUpdateChecker checkOnLaunch];
+        }
+    );
 }
 
 %end

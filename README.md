@@ -28,11 +28,14 @@
   <tbody>
     <tr><td nowrap rowspan="2">🎨 <b>Appearance</b></td><td>Alternate app icons</td></tr>
     <tr><td>Tab bar material: real iOS 26 <b>Liquid Glass</b>, a <b>Black</b> look with a grey border, or Messenger's own (glass falls back to black below iOS 26)</td></tr>
-    <tr><td nowrap rowspan="3">🖼️ <b>Media</b></td><td>Always upload photos in <b>HD</b></td></tr>
+    <tr><td nowrap rowspan="4">🖼️ <b>Media</b></td><td>Always upload photos in <b>HD</b></td></tr>
     <tr><td><b>Unlimited View Once</b>: reopen "view once" photos and videos as often as you like</td></tr>
     <tr><td>Long-press any photo or video to save it to Photos, however it was sent</td></tr>
-    <tr><td nowrap rowspan="2">🔒 <b>Privacy</b></td><td><b>No screenshot detection</b>: never report a screenshot, in normal and disappearing-message chats</td></tr>
+    <tr><td>Save the <b>original file</b> rather than the copy drawn on screen</td></tr>
+    <tr><td nowrap rowspan="4">🔒 <b>Privacy</b></td><td><b>No screenshot detection</b>: never report a screenshot, in normal and disappearing-message chats</td></tr>
     <tr><td>Show "view once" media in screenshots and screen recordings</td></tr>
+    <tr><td><b>Read chats anonymously</b>: open a thread without sending a read receipt</td></tr>
+    <tr><td><b>Call confirmation</b>: a stray tap on the call buttons asks before it dials</td></tr>
     <tr><td nowrap rowspan="4">📖 <b>Stories</b></td><td><b>Watch anonymously</b>: view stories without sending a seen receipt</td></tr>
     <tr><td>Hide the reply bar in the story viewer</td></tr>
     <tr><td>Disable auto-advance, and loop story videos</td></tr>
@@ -46,7 +49,8 @@
     <tr><td nowrap>🧹 <b>Cache</b></td><td>Scheduled automatic cache cleanup (every 12h, 24h, or off) and a manual sweep, run safely at startup</td></tr>
     <tr><td nowrap>👑 <b>Subscriber Features</b></td><td>Preview Meta's paid subscriber features without subscribing; off by default, behind a warning</td></tr>
     <tr><td nowrap>🔔 <b>Updates</b></td><td>In-app update checker with changelog and one-tap download, checked automatically on launch</td></tr>
-    <tr><td nowrap>⚙️ <b>General</b></td><td>In-tweak UI language independent of the system, a welcome screen, and reset to defaults</td></tr>
+    <tr><td nowrap rowspan="2">⚙️ <b>General</b></td><td>In-tweak UI language independent of the system, a welcome screen, and reset to defaults</td></tr>
+    <tr><td>Search every setting from a field that floats over the list</td></tr>
   </tbody>
 </table>
 
@@ -201,7 +205,7 @@ certificate allows it. See **[SECURITY.md](SECURITY.md)** for account-safety not
 │   │   ├── Language      # In-tweak UI language override
 │   │   ├── Links         # Open external links in Safari; Facebook links in the app
 │   │   ├── Media         # HD upload, unlimited view-once, long-press save
-│   │   ├── MessengerPlus # Preview paid subscriber features (client-side gate override)
+│   │   ├── FacebookPlus # Preview paid subscriber features (client-side gate override)
 │   │   ├── Onboarding    # Welcome screen controller
 │   │   ├── Privacy       # Screenshot detection and screen-capture handling
 │   │   ├── Stories       # Anonymous viewing, mark-as-seen, reply bar, auto-advance, loop

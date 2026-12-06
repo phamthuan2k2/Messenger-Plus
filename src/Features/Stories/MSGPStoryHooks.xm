@@ -346,7 +346,7 @@ static void MSGPInstallSeenButton(UIViewController *controller) {
 
 - (void)didFinishUpdatingOverlayViews {
     %orig;
-    MSGPInstallSeenButton(self);
+    MSGP_GUARD(@"stories", MSGPInstallSeenButton(self));
 }
 
 %end
@@ -358,7 +358,7 @@ static void MSGPInstallSeenButton(UIViewController *controller) {
 
 - (void)viewWillLayoutSubviews {
     %orig;
-    MSGPInstallSeenButton(self);
+    MSGP_GUARD(@"stories", MSGPInstallSeenButton(self));
 }
 
 %end

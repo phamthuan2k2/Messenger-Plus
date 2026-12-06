@@ -1,4 +1,8 @@
 /* Vietnamese translation for Messenger Plus. */
+"alert.call.audio.title" = "Bắt đầu cuộc gọi thoại?";
+"alert.call.confirm" = "Gọi";
+"alert.call.message" = "Thao tác này sẽ gọi cho %@.";
+"alert.call.video.title" = "Bắt đầu cuộc gọi video?";
 "alert.metaplus.confirm" = "Bật";
 "alert.metaplus.message" = "Tính năng trả phí chỉ được mở để xem trước. Nếu sử dụng tính năng tương tác với máy chủ Meta, tài khoản của bạn có thể bị đình chỉ.";
 "alert.metaplus.title" = "Bật tính năng dành cho người đăng ký?";
@@ -57,6 +61,10 @@
 "row.checkupdate.desc" = "Kiểm tra xem có phiên bản mới hay không.";
 "row.checkupdate.title" = "Kiểm tra cập nhật";
 "row.clearcache.title" = "Xóa bộ nhớ đệm";
+"row.callconfirm.desc" = "Hiển thị xác nhận trước khi gọi";
+"row.callconfirm.title" = "Xác nhận cuộc gọi";
+"row.downloadhd.desc" = "Lưu tệp gốc thay vì ảnh hiển thị trên màn hình";
+"row.downloadhd.title" = "Tải ảnh chất lượng cao";
 "row.hidealsofrommeta.desc" = "Xóa mục quảng bá ứng dụng khác khỏi menu";
 "row.hidealsofrommeta.title" = "Ẩn “Ứng dụng khác của Meta”";
 "row.hidemetaai.desc" = "Ẩn nút Meta AI nổi";
@@ -85,6 +93,8 @@
 "row.notifyupdates.desc" = "Kiểm tra phiên bản mới khi mở app";
 "row.notifyupdates.title" = "Thông báo cập nhật";
 "row.reset.title" = "Khôi phục mặc định";
+"row.readchats.desc" = "Mở cuộc trò chuyện mà không gửi thông báo đã đọc";
+"row.readchats.title" = "Đọc tin nhắn ẩn danh";
 "row.savelongpress.desc" = "Nhấn giữ ảnh hoặc video để lưu vào Ảnh";
 "row.savelongpress.title" = "Nhấn giữ để lưu";
 "row.suspend.desc" = "Khởi động lại để áp dụng các tùy chọn cần mở lại app";
@@ -101,6 +111,8 @@
 "row.watchstories.desc" = "Xem tin mà không bị đánh dấu đã xem";
 "row.watchstories.title" = "Xem tin ẩn danh";
 "row.welcome.title" = "Màn hình chào mừng";
+"search.empty" = "Không tìm thấy cài đặt";
+"search.placeholder" = "Tìm kiếm";
 "story.markseen.message" = "Gửi thông báo đã xem cho tin này ngay?";
 "story.markseen.title" = "Đánh dấu đã xem";
 "toast.cacheCleared" = "Đã giải phóng %@";

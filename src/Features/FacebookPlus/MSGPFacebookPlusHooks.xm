@@ -1,4 +1,4 @@
-// Preview Meta's paid subscriber features in the UI.
+// Preview Facebook Plus, Meta's paid subscriber tier, in the UI.
 //
 // Every perk funnels through one Swift benefit checker whose -isBenefitActive:
 // answers each "is this perk active?" question: the custom app icon, chat

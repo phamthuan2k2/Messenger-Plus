@@ -15,6 +15,7 @@
 #import "MSGPTrace.h"
 #import "MSGPlus.h"
 
+#import <Photos/Photos.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
 
@@ -132,7 +133,56 @@ static id MSGPIvarValue(id object, const char *name) {
     return ivar ? object_getIvar(object, ivar) : nil;
 }
 
+/// The full-resolution source the viewer loaded the photo from, or nil. The
+/// view keeps the preview and the full bundle apart, and only the second one
+/// carries the original: the image on screen has been decoded to fit.
+static NSURL *MSGPFullMediaURL(id imageView) {
+    id bundle = MSGPIvarValue(imageView, "_fullMediaURLInfoBundle");
+    if (![bundle respondsToSelector:@selector(mediaURL)]) return nil;
+    NSURL *url = [(LSMediaURLInfoBundle *)bundle mediaURL];
+    return [url isKindOfClass:NSURL.class] ? url : nil;
+}
+
 @implementation MSGPMediaSaveTarget
+
+/// Writes the bytes as they arrived, so the file in Photos is the one the
+/// sender uploaded rather than a re-encode of what was drawn.
+- (void)saveOriginalData:(NSData *)data {
+    [PHPhotoLibrary.sharedPhotoLibrary performChanges:^{
+        PHAssetCreationRequest *request = [PHAssetCreationRequest creationRequestForAsset];
+        [request addResourceWithType:PHAssetResourceTypePhoto data:data options:nil];
+    } completionHandler:^(BOOL success, NSError *error) {
+        (void)error;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [MSGPToastManager.shared
+                showMessage:MSGPL(success ? @"toast.mediaSaved" : @"toast.mediaSaveFailed")
+                    success:success];
+        });
+    }];
+}
+
+/// Fetches the original and saves it; falls back to the drawn image, so a
+/// expired or unreachable URL still saves something.
+- (void)saveOriginalFromURL:(NSURL *)url fallback:(UIImage *)image {
+    [MSGPToastManager.shared showMessage:MSGPL(@"toast.mediaSaving") success:YES];
+    __weak __typeof(self) weakSelf = self;
+    [[NSURLSession.sharedSession dataTaskWithURL:url
+                               completionHandler:^(NSData *data, NSURLResponse *response,
+                                                   NSError *error) {
+        __typeof(self) target = weakSelf;
+        if (!target) return;
+        NSInteger status = [response isKindOfClass:NSHTTPURLResponse.class]
+                               ? [(NSHTTPURLResponse *)response statusCode] : 200;
+        if (!error && data.length && status < 400) {
+            [target saveOriginalData:data];
+            return;
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{
+            UIImageWriteToSavedPhotosAlbum(
+                image, target, @selector(image:didFinishSavingWithError:contextInfo:), NULL);
+        });
+    }] resume];
+}
 
 - (void)handleLongPress:(UILongPressGestureRecognizer *)gesture {
     if (gesture.state != UIGestureRecognizerStateBegan) return;
@@ -155,6 +205,11 @@ static id MSGPIvarValue(id object, const char *name) {
             ? ((UIImage *(*)(id, SEL))objc_msgSend)(imageView, @selector(image)) : nil;
         if (![image isKindOfClass:UIImage.class]) {
             [MSGPToastManager.shared showMessage:MSGPL(@"toast.mediaSaveFailed") success:NO];
+            return;
+        }
+        NSURL *original = MSGPEnabled(MSGPKeyDownloadHDMedia) ? MSGPFullMediaURL(imageView) : nil;
+        if (original) {
+            [self saveOriginalFromURL:original fallback:image];
             return;
         }
         // The "Saved" toast waits for the callback below, so it reports the real

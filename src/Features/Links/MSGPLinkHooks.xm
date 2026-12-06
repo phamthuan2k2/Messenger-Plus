@@ -39,6 +39,27 @@ static BOOL MSGPHostIsFacebook(NSString *host) {
     return NO;
 }
 
+/// A page Messenger opens on facebook.com itself: help, legal, payments and
+/// Marketplace among them, the URL templates its binary carries. An app surface
+/// rather than shared content, so it stays in the in-app browser; handed to the
+/// Facebook app it lands on the feed, as the Marketplace rating page did.
+static BOOL MSGPIsMessengerSurface(NSURL *url) {
+    static NSSet<NSString *> *surfaces;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        surfaces = [NSSet setWithArray:@[
+            @"marketplace", @"help", @"privacy", @"legal", @"policies", @"policy", @"policy.php",
+            @"terms", @"terms.php", @"business", @"payments_terms", @"payer_protection",
+            @"facebook_pay", @"oauth_account_linking", @"messenger_user_pii",
+            @"communitystandards", @"account_status", @"mcom_terms_conditons", @"mcom_uot",
+            @"msplit", @"acdeeplink", @"reelscomposer", @"settings",
+        ]];
+    });
+    NSArray<NSString *> *parts = url.pathComponents;  // "/" is the first component
+    NSString *first = parts.count > 1 ? parts[1].lowercaseString : @"";
+    return [surfaces containsObject:first];
+}
+
 /// UIApplication's own implementation, not MSGApplication's.
 static void MSGPOpenURL(NSURL *url, void (^completion)(BOOL opened)) {
     static IMP openURL;
@@ -104,6 +125,7 @@ static NSURL *MSGPExternalURL(id browser) {
 
     NSString *scheme = url.scheme.lowercaseString;
     if (![scheme isEqualToString:@"http"] && ![scheme isEqualToString:@"https"]) return nil;
+    if (MSGPHostIsFacebook(url.host) && MSGPIsMessengerSurface(url)) return nil;
     return url;
 }
 

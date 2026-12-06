@@ -15,6 +15,7 @@
 // .agents/features/settings-ui.md has the shipped catalog row-for-row.
 
 #import "MSGPSettingsController.h"
+#import "MSGPSearchBar.h"
 #import "MSGPAppIconController.h"
 #import "MSGPCacheCleaner.h"
 #import "MSGPLanguageController.h"
@@ -48,6 +49,7 @@ static NSString *const kRowDanger   = @"danger";
 static NSString *const kRowCategory = @"category"; // detail sections for a menu row
 static NSString *const kRowConfirm  = @"confirmOnEnable"; // {title,message,confirm} alert before a switch turns on
 static NSString *const kRowDisabled = @"disabled";   // shown muted, and not tappable
+static NSString *const kRowOwner    = @"owner";      // category a search result came from
 
 static NSString *const kTypeSwitch   = @"switch";
 static NSString *const kTypeAction   = @"action";
@@ -94,8 +96,19 @@ static const CGFloat kContentFloor = 12.0;
 static UIImage *MSGPSettingsIcon(NSString *name) {
     static NSSet *original;
     static dispatch_once_t once;
-    dispatch_once(&once, ^{ original = [NSSet setWithArray:@[@"logo"]]; });
+    dispatch_once(&once, ^{ original = [NSSet setWithArray:@[@"logo", @"telegram"]]; });
 
+    // The host app's own icon, as it stands on the home screen.
+    if ([name isEqualToString:@"messenger"]) {
+        NSArray *files = NSBundle.mainBundle.infoDictionary[@"CFBundleIcons"][@"CFBundlePrimaryIcon"][@"CFBundleIconFiles"];
+        UIImage *icon = [UIImage imageNamed:files.lastObject ?: @"AppIcon60x60"];
+        CGRect rect = CGRectMake(0, 0, 20, 20);
+        UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:rect.size];
+        return [[renderer imageWithActions:^(UIGraphicsImageRendererContext *context) {
+            [[UIBezierPath bezierPathWithRoundedRect:rect cornerRadius:4.5] addClip];
+            [icon drawInRect:rect];
+        }] imageWithRenderingMode:UIImageRenderingModeAlwaysOriginal];
+    }
     if ([original containsObject:name]) {
         UIImage *img = [UIImage imageNamed:name
                                   inBundle:NSBundle.msgp_resourceBundle
@@ -105,6 +118,18 @@ static UIImage *MSGPSettingsIcon(NSString *name) {
     UIImage *img = [UIImage msgp_imageNamed:name];
     if (!img) img = [UIImage msgp_symbolNamed:name size:20 weight:UIImageSymbolWeightRegular];
     return img;
+}
+
+/// Redrawn at a given point size: a bundle glyph carries its own, and a bar
+/// item shows an image whatever size it arrives at.
+static UIImage *MSGPScaledIcon(UIImage *image, CGFloat side) {
+    if (!image) return nil;
+    UIGraphicsImageRenderer *renderer =
+        [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(side, side)];
+    UIImage *scaled = [renderer imageWithActions:^(UIGraphicsImageRendererContext *context) {
+        [image drawInRect:CGRectMake(0, 0, side, side)];
+    }];
+    return [scaled imageWithRenderingMode:image.renderingMode];
 }
 
 #pragma mark - Cell
@@ -269,6 +294,23 @@ static UIImage *MSGPSettingsIcon(NSString *name) {
 
 #pragma mark - Base table controller
 
+// Messenger swizzles -[UIBarButtonItem hidesSharedBackground] to answer YES for
+// every item, opting its own bars out of the iOS 26 glass platter. A subclass
+// method wins over the swizzled base one, so our bar items opt back in.
+@interface MSGPBarButtonItem : UIBarButtonItem
+/// YES drops the glass capsule iOS 26 puts behind a bar item.
+@property (nonatomic) BOOL msgpPlain;
+@end
+
+// -viewIsAppearing: is an iOS 17 selector the typecheck SDK predates.
+@interface UIViewController (MSGPViewIsAppearing)
+- (void)viewIsAppearing:(BOOL)animated;
+@end
+
+@implementation MSGPBarButtonItem
+- (BOOL)hidesSharedBackground { return self.msgpPlain; }
+@end
+
 @interface MSGPTableController : UITableViewController
 /// Rebuilt rather than just redrawn: a row that reads a preference is built by
 /// the catalog, so a plain -reloadData would redraw the stale row. The base
@@ -321,6 +363,40 @@ static UIImage *MSGPSettingsIcon(NSString *name) {
     self.navigationController.navigationBar.scrollEdgeAppearance = appearance;
     self.navigationController.navigationBar.compactAppearance = appearance;
     self.navigationController.navigationBar.tintColor = MSGPTintColor();
+    // The back button a push shows is built from this item, so it is ours too.
+    self.navigationItem.backBarButtonItem =
+        [[MSGPBarButtonItem alloc] initWithTitle:@"" style:UIBarButtonItemStylePlain
+                                          target:nil action:nil];
+
+    // The repository sits opposite the back button on every page, so it is
+    // reachable from wherever the user happens to be.
+    // The artwork is 40pt square, which a bar item would show at its full size.
+    UIImage *mark = [MSGPScaledIcon(MSGPSettingsIcon(@"github"), 22)
+        imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
+    MSGPBarButtonItem *repository =
+        [[MSGPBarButtonItem alloc] initWithImage:mark style:UIBarButtonItemStylePlain
+                                          target:self action:@selector(openRepository)];
+    // The glyph is a disc with the mark cut out of it, so the icon colour paints
+    // the disc, the way the about card carries it.
+    repository.tintColor = MSGPIconColor();
+    repository.msgpPlain = YES;
+    self.navigationItem.rightBarButtonItem = repository;
+}
+
+- (void)openRepository {
+    NSURL *url = [NSURL URLWithString:kGitHubURL];
+    if (url) [UIApplication.sharedApplication openURL:url options:@{} completionHandler:nil];
+}
+
+// Messenger swizzles -viewIsAppearing: to replace the system back button of
+// every pushed controller with its own custom-view item, which has no glass.
+// Taking that item off again restores the system one built from the item above.
+- (void)viewIsAppearing:(BOOL)animated {
+    [super viewIsAppearing:animated];
+    UIView *custom = self.navigationItem.leftBarButtonItem.customView;
+    if (custom && [NSStringFromClass(custom.class) hasPrefix:@"MSG"]) {
+        self.navigationItem.leftBarButtonItem = nil;
+    }
 }
 
 #pragma mark Spacing (tight, even gaps between cards)
@@ -396,17 +472,23 @@ static UIImage *MSGPSettingsIcon(NSString *name) {
             valueLabel.text = value;
             [pieces addObject:valueLabel];
         }
+        // A row that opens a sheet of choices carries the up/down glyph instead
+        // of the push chevron, so a dropdown does not read as another page.
+        BOOL isPicker = [row[kRowKey] isEqualToString:kActionCacheSchedule] ||
+                        [row[kRowKey] isEqualToString:kActionTabBarStyle];
         // An action row that pushes a page of its own adds its id to this test
         // (e.g. `|| [row[kRowKey] isEqualToString:kActionAppIcon]`).
         BOOL showChevron = [type isEqualToString:kTypeCategory] ||
                            row[kRowCategory] != nil ||
+                           isPicker ||
                            [row[kRowKey] isEqualToString:kActionAppIcon] ||
                            [row[kRowKey] isEqualToString:kActionLanguage] ||
                            [row[kRowKey] isEqualToString:kActionNotificationSounds] ||
                            [row[kRowKey] isEqualToString:kActionWelcome];
         if (showChevron) {
             UIImageView *chevron = [[UIImageView alloc] initWithImage:
-                [UIImage msgp_symbolNamed:@"chevron.right" size:13 weight:UIImageSymbolWeightSemibold]];
+                [UIImage msgp_symbolNamed:(isPicker ? @"chevron.up.chevron.down" : @"chevron.right")
+                                     size:13 weight:UIImageSymbolWeightSemibold]];
             chevron.tintColor = UIColor.tertiaryLabelColor;
             [chevron setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
             [chevron setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
@@ -663,7 +745,7 @@ static NSArray<NSDictionary *> *MSGPCategoryCatalog(void) {
                 MSGPSwitchRow(MSGPKeyHideAlsoFromMeta, MSGPL(@"row.hidealsofrommeta.title"),
                               MSGPL(@"row.hidealsofrommeta.desc"), @"rectangle.stack"),
             ]),
-            MSGPSection(MSGPL(@"footer.hidetabs"), @[
+            MSGPSection(nil, @[
                 MSGPSwitchRow(MSGPKeyHidePeopleTab, MSGPL(@"row.hidepeopletab.title"),
                               MSGPL(@"row.hidepeopletab.desc"), @"person.2"),
                 MSGPSwitchRow(MSGPKeyHideNotificationsTab, MSGPL(@"row.hidenotificationstab.title"),
@@ -672,22 +754,36 @@ static NSArray<NSDictionary *> *MSGPCategoryCatalog(void) {
         ]},
         @{ kRowTitle : MSGPL(@"cat.media.title"), kRowDesc : MSGPL(@"cat.media.summary"),
            kRowIcon : @"photo.on.rectangle", kRowCategory : @[
+            // Quality, sending above receiving.
             MSGPSection(nil, @[
                 MSGPSwitchRow(MSGPKeyUploadHDPhotos, MSGPL(@"row.uploadhd.title"),
                               MSGPL(@"row.uploadhd.desc"), @"photo.badge.checkmark"),
-                MSGPSwitchRow(MSGPKeyUnlimitedViewOnce, MSGPL(@"row.unlimitedviewonce.title"),
-                              MSGPL(@"row.unlimitedviewonce.desc"), @"eye.circle"),
+                MSGPSwitchRow(MSGPKeyDownloadHDMedia, MSGPL(@"row.downloadhd.title"),
+                              MSGPL(@"row.downloadhd.desc"), @"arrow.down.circle"),
+            ]),
+            // What an open piece of media allows.
+            MSGPSection(nil, @[
                 MSGPSwitchRow(MSGPKeySaveOnLongPress, MSGPL(@"row.savelongpress.title"),
                               MSGPL(@"row.savelongpress.desc"), @"square.and.arrow.down"),
+                MSGPSwitchRow(MSGPKeyUnlimitedViewOnce, MSGPL(@"row.unlimitedviewonce.title"),
+                              MSGPL(@"row.unlimitedviewonce.desc"), @"eye.circle"),
             ]),
         ]},
         @{ kRowTitle : MSGPL(@"cat.privacy.title"), kRowDesc : MSGPL(@"cat.privacy.summary"),
            kRowIcon : @"incognito", kRowCategory : @[
+            // What the other side is told.
             MSGPSection(nil, @[
+                MSGPSwitchRow(MSGPKeyReadChatsAnonymously, MSGPL(@"row.readchats.title"),
+                              MSGPL(@"row.readchats.desc"), @"eye.slash"),
                 MSGPSwitchRow(MSGPKeyNoScreenshotDetection, MSGPL(@"row.noscreenshot.title"),
                               MSGPL(@"row.noscreenshot.desc"), @"camera.viewfinder"),
                 MSGPSwitchRow(MSGPKeyAllowScreenCapture, MSGPL(@"row.allowcapture.title"),
                               MSGPL(@"row.allowcapture.desc"), @"camera.on.rectangle"),
+            ]),
+            // A guard on this device, which tells nobody anything.
+            MSGPSection(nil, @[
+                MSGPSwitchRow(MSGPKeyCallConfirmation, MSGPL(@"row.callconfirm.title"),
+                              MSGPL(@"row.callconfirm.desc"), @"phone.circle"),
             ]),
         ]},
         @{ kRowTitle : MSGPL(@"cat.general.title"), kRowDesc : MSGPL(@"cat.general.summary"),
@@ -924,25 +1020,123 @@ static NSArray<NSDictionary *> *MSGPCategories(void) {
 
 @implementation MSGPSettingsMenuController {
     NSArray<NSArray<NSDictionary *> *> *_sections;  // menu sections of rows
+    NSString *_query;                               // live search text, empty when idle
+    MSGPSearchBar *_search;                         // floats over the list, not inside it
 }
 
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.title = MSGPL(@"nav.settings");
     self.navigationItem.leftBarButtonItem =
-        [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemClose
-                                                      target:self action:@selector(dismissSettings)];
+        [[MSGPBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"chevron.left"]
+                                           style:UIBarButtonItemStylePlain
+                                          target:self action:@selector(dismissSettings)];
     self.navigationItem.leftBarButtonItem.tintColor = MSGPTintColor();
+    // The root of a full-screen modal has nothing to pop, so the system back
+    // swipe does nothing here; a left-edge pan dismisses it instead.
+    UIScreenEdgePanGestureRecognizer *edge = [[UIScreenEdgePanGestureRecognizer alloc]
+        initWithTarget:self action:@selector(edgeSwipeBack:)];
+    edge.edges = UIRectEdgeLeft;
+    [self.view addGestureRecognizer:edge];
+
+    UIEdgeInsets insets = self.tableView.contentInset;
+    insets.bottom += MSGPSearchBar.reservedHeight;
+    self.tableView.contentInset = insets;
+    self.tableView.verticalScrollIndicatorInsets = insets;
+    self.tableView.keyboardDismissMode = UIScrollViewKeyboardDismissModeOnDrag;
+
     [self rebuild];
+}
+
+/// The bar belongs to the navigation view, not to this screen: a table
+/// controller's own view is the table, where a pinned subview is content and
+/// scrolls away with it. Installed once the navigation stack exists.
+- (void)installSearchBar {
+    if (_search) return;
+    UIView *host = self.navigationController.view ?: self.view;
+    __weak __typeof(self) weakSelf = self;
+    _search = [MSGPSearchBar barInView:host placeholder:MSGPL(@"search.placeholder")];
+    _search.onChange = ^(NSString *query) { [weakSelf searchFor:query]; };
+}
+
+- (void)viewWillDisappear:(BOOL)animated {
+    [super viewWillDisappear:animated];
+    _search.hidden = YES;
+}
+
+- (void)dealloc {
+    [_search removeFromSuperview];
+}
+
+- (void)searchFor:(NSString *)query {
+    if ([query isEqualToString:_query ?: @""]) return;
+    _query = query;
+    [self rebuild];
+    [self.tableView reloadData];
+    if (self.tableView.numberOfSections) {
+        [self.tableView scrollRectToVisible:CGRectMake(0, 0, 1, 1) animated:NO];
+    }
+}
+
+/// Every row of every category whose title or description carries the query,
+/// each tagged with the page it came from so a tap can land there.
+- (void)rebuildSearchResults {
+    NSStringCompareOptions options = NSCaseInsensitiveSearch | NSDiacriticInsensitiveSearch;
+    NSMutableArray *results = [NSMutableArray array];
+
+    for (NSDictionary *category in MSGPCategories()) {
+        NSString *name = category[kRowTitle];
+        if ([name rangeOfString:_query options:options].location != NSNotFound) {
+            [results addObject:@{
+                kRowType : kTypeCategory,
+                kRowTitle : name,
+                kRowDesc : category[kRowDesc] ?: @"",
+                kRowIcon : category[kRowIcon] ?: @"gear",
+                kRowCategory : category[kRowCategory],
+            }];
+        }
+        for (NSDictionary *section in category[kRowCategory]) {
+            for (NSDictionary *row in section[kSecRows]) {
+                NSString *title = row[kRowTitle];
+                NSString *desc = row[kRowDesc];
+                BOOL hit = (title.length &&
+                            [title rangeOfString:_query options:options].location != NSNotFound) ||
+                           (desc.length &&
+                            [desc rangeOfString:_query options:options].location != NSNotFound);
+                if (!hit) continue;
+                NSMutableDictionary *result = [row mutableCopy];
+                result[kRowOwner] = category;
+                [results addObject:result];
+            }
+        }
+    }
+
+    _sections = results.count
+                    ? @[ results ]
+                    : @[ @[ MSGPInfoRow(MSGPL(@"search.empty"), @"", @"magnifyingglass", nil) ] ];
+}
+
+- (void)edgeSwipeBack:(UIScreenEdgePanGestureRecognizer *)gesture {
+    if (gesture.state == UIGestureRecognizerStateEnded &&
+        [gesture translationInView:self.view].x > 60) {
+        [self dismissSettings];
+    }
 }
 
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
+    [self installSearchBar];
+    _search.hidden = NO;
     [self rebuild];
     [self.tableView reloadData];
 }
 
 - (void)rebuild {
+    if (_query.length) {
+        [self rebuildSearchResults];
+        return;
+    }
+
     NSMutableArray *categoryRows = [NSMutableArray array];
     for (NSDictionary *category in MSGPCategories()) {
         [categoryRows addObject:@{
@@ -970,21 +1164,17 @@ static NSArray<NSDictionary *> *MSGPCategories(void) {
 
     [sections addObject:@[
         MSGPInfoRow(MSGPL(@"info.developer"), @"S. SHAJON", @"people", nil),
-        MSGPInfoRow(MSGPL(@"info.telegram"), @"@ReFacebookPlus", @"telegram", kTelegramURL),
         MSGPInfoRow(MSGPL(@"info.github"), kGitHubOwner, @"github", kGitHubURL),
+        MSGPInfoRow(MSGPL(@"info.telegram"), @"@ReFacebookPlus", @"telegram", kTelegramURL),
         MSGPInfoRow(MSGPL(@"info.plusVersion"), MSGP_VERSION, @"logo", nil),
-        MSGPInfoRow(MSGPL(@"info.appVersion"), msgrVersion, @"message.fill", nil),
+        MSGPInfoRow(MSGPL(@"info.appVersion"), msgrVersion, @"messenger", nil),
         MSGPInfoRow(MSGPL(@"info.iosVersion"), osVersion, @"gear", nil),
         MSGPInfoRow(MSGPL(@"info.deviceName"), MSGPDeviceDisplayName(), @"iphone", nil),
     ]];
 
-    // Reset sits here rather than inside a category, so it stays reachable
-    // whatever the catalog holds. Suspend is below it because several options
-    // only take effect on a fresh launch, and this is the one-tap way to
-    // force-close the app.
+    // Several options only take effect on a fresh launch, so this sits right
+    // under the info card as the one-tap way to force-close the app.
     [sections addObject:@[
-        MSGPActionRow(kActionReset, MSGPL(@"row.reset.title"), nil,
-                      @"arrow.counterclockwise", YES),
         MSGPActionRow(kActionSuspend, MSGPL(@"row.suspend.title"), MSGPL(@"row.suspend.desc"),
                       @"power", NO),
     ]];
@@ -1009,6 +1199,15 @@ static NSArray<NSDictionary *> *MSGPCategories(void) {
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
     NSDictionary *row = _sections[indexPath.section][indexPath.row];
+
+    // A result that is not a switch is reached on its own page, where the rest
+    // of its section gives it context.
+    NSDictionary *owner = row[kRowOwner];
+    if (owner && ![row[kRowType] isEqualToString:kTypeSwitch]) {
+        [self.navigationController pushViewController:
+            [[MSGPSettingsDetailController alloc] initWithCategory:owner] animated:YES];
+        return;
+    }
 
     if ([row[kRowType] isEqualToString:kTypeCategory]) {
         [self.navigationController pushViewController:

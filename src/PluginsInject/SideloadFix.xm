@@ -1,6 +1,7 @@
 // Redirects the container-backed APIs a re-signed app cannot satisfy: strips
-// the iCloud entitlements from CloudKit, and points App-Group and group-suite
-// NSUserDefaults storage at a writable on-disk path.
+// the iCloud entitlements from CloudKit, points App-Group and group-suite
+// NSUserDefaults storage at a writable on-disk path, and withholds the Siri
+// vocabulary a signature without the Siri entitlement cannot donate.
 
 #import "Header.h"
 
@@ -79,5 +80,21 @@
 
 	PILog(@"failed to construct valid URL for suite '%@' in app group container", suiteName);
 	return %orig(suiteName, container);
+}
+%end
+
+// Intents throws from -[INVocabulary init] when the signature lacks the Siri
+// entitlement, which aborts the main thread; a nil vocabulary is a no-op.
+%hook INVocabulary
++ (id)sharedVocabulary {
+	static BOOL entitled;
+	static dispatch_once_t once;
+	dispatch_once(&once, ^{
+		entitled = msgpProcessHasEntitlement(@"com.apple.developer.siri");
+	});
+	if (!entitled) {
+		return nil;
+	}
+	return %orig;
 }
 %end

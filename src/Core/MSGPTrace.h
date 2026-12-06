@@ -41,6 +41,15 @@ void MSGPDiag(NSString *feature, NSString *format, ...) NS_FORMAT_FUNCTION(2, 3)
 
 void MSGPDiagFail(NSString *feature, NSString *format, ...) NS_FORMAT_FUNCTION(2, 3);
 
+/// Our own work inside a hook, after %orig: an exception a host change raises
+/// is recorded under `feature` and swallowed, so it costs the feature, not the app.
+#define MSGP_GUARD(feature, ...)                                                   \
+    @try {                                                                         \
+        __VA_ARGS__;                                                               \
+    } @catch (NSException *exception) {                                            \
+        MSGPDiagFail(feature, @"%@: %@", exception.name, exception.reason);        \
+    }
+
 #pragma mark - Fire accounting
 
 void MSGPTraceDidFire(const char *name);
