@@ -121,4 +121,18 @@ void MSGPInitNotificationHooks(void) {
     if (context) {
         MSGP_ONCE(gSoundContextProbe) { MSGPDescribeSoundClass(context); }
     }
+    // Language-pack loading is Messenger-owned; inspect its runtime API before
+    // attempting a workaround, without recording downloaded data or credentials.
+    Class loader = objc_getClass("FBLanguagePackLoader");
+    if (loader) {
+        MSGP_ONCE(gLanguageLoaderProbe) { MSGPDescribeSoundClass(loader); }
+    }
+    Class fetcher = objc_getClass("FBLanguagePackFetcher");
+    if (fetcher) {
+        MSGP_ONCE(gLanguageFetcherProbe) { MSGPDescribeSoundClass(fetcher); }
+    }
+    Class blocker = objc_getClass("MSGLanguagePackBlockingViewController");
+    if (blocker) {
+        MSGP_ONCE(gLanguageBlockerProbe) { MSGPDescribeSoundClass(blocker); }
+    }
 }
