@@ -483,6 +483,24 @@ class IpaInjector:
             return str(local)
         return shutil.which("cyan")
 
+    def _with_notification_sounds(self, source, destination):
+        sounds_dir = self.paths.root / "resources" / "notification-sounds"
+        names = ("bird", "blip", "gem", "whirl", "percolate", "pop_ding", "pop_swing")
+        sounds = [sounds_dir / (name + "_notif.aac") for name in names]
+        missing = [str(path) for path in sounds if not path.is_file()]
+        if missing:
+            raise FileNotFoundError("Missing notification sounds: " + ", ".join(missing))
+        targets = {"Payload/Messenger.app/" + path.name: path for path in sounds}
+        with zipfile.ZipFile(source) as original, zipfile.ZipFile(destination, "w") as output:
+            for item in original.infolist():
+                if item.filename in targets:
+                    continue
+                with original.open(item) as src, output.open(item, "w") as dst:
+                    shutil.copyfileobj(src, dst)
+            for name, path in targets.items():
+                output.write(path, name, compress_type=zipfile.ZIP_DEFLATED)
+        Log.info("Included seven Messenger notification sounds in the IPA input.")
+
     def inject(self, rootless_deb):
         if not self.paths.ipa_in.is_file():
             Log.section()
@@ -517,7 +535,9 @@ class IpaInjector:
         inject += [str(extra) for extra in self.extras]
         inject += [str(logo) for logo in logos]
 
-        cmd = [cyan, "-i", str(self.paths.ipa_in), "-o", str(ipa_out), "-f", *inject]
+        fd, staged_ipa = tempfile.mkstemp(suffix=".ipa")
+        os.close(fd)
+        cmd = [cyan, "-i", staged_ipa, "-o", str(ipa_out), "-f", *inject]
         if icon_merge:
             cmd += ["-l", str(icon_merge)]
         if bundle_id:
@@ -525,10 +545,13 @@ class IpaInjector:
         cmd += ["--overwrite", "-uwsgq"]
 
         try:
+            self._with_notification_sounds(self.paths.ipa_in, staged_ipa)
             Log.section()
             Log.info("Injecting " + str(rootless_deb) + " into " + str(self.paths.ipa_in) + " with cyan")
             subprocess.run(cmd, cwd=str(self.paths.root), check=True)
         finally:
+            if os.path.exists(staged_ipa):
+                os.remove(staged_ipa)
             if icon_merge and os.path.exists(icon_merge):
                 os.remove(icon_merge)
 
