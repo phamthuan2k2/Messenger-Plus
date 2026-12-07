@@ -13,17 +13,34 @@ static NSUInteger gMSGPLanguageTasksObserved;
 static const void *kMSGPObservedTask = &kMSGPObservedTask;
 static void MSGPResourceEnd(NSUInteger identifier, NSURLResponse *response, NSError *error, long long bytes);
 
-static NSString *MSGPResourceCategory(NSURL *url, NSData *body) {
+static NSString *MSGPResourceSearchText(NSURL *url, NSData *body) {
     NSString *path = url.path.lowercaseString ?: @"";
     // Inspect only small in-memory bodies for category keywords; never log them.
     if (body.length && body.length <= 65536) {
         NSString *bodyText = [[NSString alloc] initWithData:body encoding:NSUTF8StringEncoding];
-        if (bodyText) path = [path stringByAppendingString:bodyText.lowercaseString];
+        if (bodyText) {
+            NSString *decoded = bodyText.stringByRemovingPercentEncoding ?: bodyText;
+            path = [path stringByAppendingString:decoded.lowercaseString];
+        }
     }
+    return path;
+}
+
+static NSString *MSGPResourceCategory(NSURL *url, NSData *body) {
+    NSString *path = MSGPResourceSearchText(url, body);
     NSString *category = @"other";
     if ([path containsString:@"lang"] || [path containsString:@"locale"] || [path containsString:@"fbt"]) category = @"language";
     else if ([path containsString:@"audio"] || [path containsString:@"sound"] || [path containsString:@"notif"]) category = @"audio";
     return category;
+}
+
+static NSString *MSGPLanguageOperationHint(NSURL *url, NSData *body) {
+    NSString *text = MSGPResourceSearchText(url, body);
+    if ([text containsString:@"languagepackresolvefbtv2"]) return @"LanguagePackResolveFbtV2";
+    if ([text containsString:@"languagepackresolvefbt"]) return @"LanguagePackResolveFbt";
+    if ([text containsString:@"fbt_language_pack"]) return @"fbt_language_pack";
+    if ([text containsString:@"language_pack"]) return @"language_pack";
+    return @"unidentified";
 }
 
 static NSUInteger MSGPResourceStart(NSURL *url, NSString *method, NSData *body) {
@@ -34,25 +51,22 @@ static NSUInteger MSGPResourceStart(NSURL *url, NSString *method, NSData *body) 
     }
     if (!identifier) return 0;
     NSString *category = MSGPResourceCategory(url, body);
-    MSGPDiag(@"resource", @"start=%lu method=%@ host=%@ category=%@", (unsigned long)identifier,
-             method ?: @"GET", url.host.lowercaseString ?: @"none", category);
+    MSGPDiag(@"resource", @"start=%lu method=%@ host=%@ category=%@ operation=%@", (unsigned long)identifier,
+             method ?: @"GET", url.host.lowercaseString ?: @"none", category,
+             [category isEqualToString:@"language"] ? MSGPLanguageOperationHint(url, body) : @"none");
     return identifier;
 }
 
 // Observe public task state without changing delegate methods or callbacks.
-// Observe at most 40 candidate tasks without extending the task's lifetime.
+// Keep at most 40 candidate tasks alive for up to 90 seconds so a fast task
+// remains observable; this is diagnostic instrumentation, not app behavior.
 static void MSGPPollLanguageTask(NSURLSessionTask *task, NSUInteger identifier, NSUInteger attempt) {
-    __weak NSURLSessionTask *weakTask = task;
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(5 * NSEC_PER_SEC)), dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
-        NSURLSessionTask *observed = weakTask;
-        if (!observed) {
-            MSGPDiag(@"resource", @"observe=%lu task_released", (unsigned long)identifier);
-            return;
-        }
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2 * NSEC_PER_SEC)), dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+        NSURLSessionTask *observed = task;
         NSURLSessionTaskState state = observed.state;
         if (state == NSURLSessionTaskStateCompleted) {
             MSGPResourceEnd(identifier, observed.response, observed.error, observed.countOfBytesReceived);
-        } else if (attempt >= 18) {
+        } else if (attempt >= 45) {
             MSGPDiag(@"resource", @"observe=%lu still_not_complete state=%ld after=90s", (unsigned long)identifier, (long)state);
         } else {
             MSGPPollLanguageTask(observed, identifier, attempt + 1);
