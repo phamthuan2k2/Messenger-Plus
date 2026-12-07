@@ -9,14 +9,11 @@
 static NSTimeInterval gMSGPResourceTraceStart;
 static NSUInteger gMSGPResourceTraceCount;
 static NSObject *gMSGPResourceTraceLock;
+static NSUInteger gMSGPLanguageTasksObserved;
+static const void *kMSGPObservedTask = &kMSGPObservedTask;
+static void MSGPResourceEnd(NSUInteger identifier, NSURLResponse *response, NSError *error, long long bytes);
 
-static NSUInteger MSGPResourceStart(NSURL *url, NSString *method, NSData *body) {
-    if (!url || NSProcessInfo.processInfo.systemUptime - gMSGPResourceTraceStart > 300) return 0;
-    NSUInteger identifier = 0;
-    @synchronized (gMSGPResourceTraceLock) {
-        if (gMSGPResourceTraceCount < 250) identifier = ++gMSGPResourceTraceCount;
-    }
-    if (!identifier) return 0;
+static NSString *MSGPResourceCategory(NSURL *url, NSData *body) {
     NSString *path = url.path.lowercaseString ?: @"";
     // Inspect only small in-memory bodies for category keywords; never log them.
     if (body.length && body.length <= 65536) {
@@ -26,9 +23,52 @@ static NSUInteger MSGPResourceStart(NSURL *url, NSString *method, NSData *body) 
     NSString *category = @"other";
     if ([path containsString:@"lang"] || [path containsString:@"locale"] || [path containsString:@"fbt"]) category = @"language";
     else if ([path containsString:@"audio"] || [path containsString:@"sound"] || [path containsString:@"notif"]) category = @"audio";
+    return category;
+}
+
+static NSUInteger MSGPResourceStart(NSURL *url, NSString *method, NSData *body) {
+    if (!url || NSProcessInfo.processInfo.systemUptime - gMSGPResourceTraceStart > 300) return 0;
+    NSUInteger identifier = 0;
+    @synchronized (gMSGPResourceTraceLock) {
+        if (gMSGPResourceTraceCount < 250) identifier = ++gMSGPResourceTraceCount;
+    }
+    if (!identifier) return 0;
+    NSString *category = MSGPResourceCategory(url, body);
     MSGPDiag(@"resource", @"start=%lu method=%@ host=%@ category=%@", (unsigned long)identifier,
              method ?: @"GET", url.host.lowercaseString ?: @"none", category);
     return identifier;
+}
+
+// Observe public task state without changing delegate methods or callbacks.
+// Observe at most 40 candidate tasks without extending the task's lifetime.
+static void MSGPPollLanguageTask(NSURLSessionTask *task, NSUInteger identifier, NSUInteger attempt) {
+    __weak NSURLSessionTask *weakTask = task;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(5 * NSEC_PER_SEC)), dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+        NSURLSessionTask *observed = weakTask;
+        if (!observed) {
+            MSGPDiag(@"resource", @"observe=%lu task_released", (unsigned long)identifier);
+            return;
+        }
+        NSURLSessionTaskState state = observed.state;
+        if (state == NSURLSessionTaskStateCompleted) {
+            MSGPResourceEnd(identifier, observed.response, observed.error, observed.countOfBytesReceived);
+        } else if (attempt >= 18) {
+            MSGPDiag(@"resource", @"observe=%lu still_not_complete state=%ld after=90s", (unsigned long)identifier, (long)state);
+        } else {
+            MSGPPollLanguageTask(observed, identifier, attempt + 1);
+        }
+    });
+}
+
+static void MSGPObserveLanguageTask(NSURLSessionTask *task, NSUInteger identifier, NSURL *url, NSData *body) {
+    if (!task || !identifier || ![MSGPResourceCategory(url, body) isEqualToString:@"language"]) return;
+    @synchronized (gMSGPResourceTraceLock) {
+        if (gMSGPLanguageTasksObserved >= 40 || objc_getAssociatedObject(task, kMSGPObservedTask)) return;
+        objc_setAssociatedObject(task, kMSGPObservedTask, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        ++gMSGPLanguageTasksObserved;
+    }
+    MSGPDiag(@"resource", @"observe=%lu delegate_task", (unsigned long)identifier);
+    MSGPPollLanguageTask(task, identifier, 1);
 }
 
 static void MSGPResourceEnd(NSUInteger identifier, NSURLResponse *response, NSError *error, long long bytes) {
@@ -69,13 +109,17 @@ static void MSGPResourceEnd(NSUInteger identifier, NSURLResponse *response, NSEr
 }
 
 - (NSURLSessionDataTask *)dataTaskWithRequest:(NSURLRequest *)request {
-    MSGPResourceStart(request.URL, request.HTTPMethod, request.HTTPBody);
-    return %orig;
+    NSUInteger identifier = MSGPResourceStart(request.URL, request.HTTPMethod, request.HTTPBody);
+    NSURLSessionDataTask *task = %orig;
+    MSGPObserveLanguageTask(task, identifier, request.URL, request.HTTPBody);
+    return task;
 }
 
 - (NSURLSessionDataTask *)dataTaskWithURL:(NSURL *)url {
-    MSGPResourceStart(url, @"GET", nil);
-    return %orig;
+    NSUInteger identifier = MSGPResourceStart(url, @"GET", nil);
+    NSURLSessionDataTask *task = %orig;
+    MSGPObserveLanguageTask(task, identifier, url, nil);
+    return task;
 }
 
 - (NSURLSessionDownloadTask *)downloadTaskWithURL:(NSURL *)url completionHandler:(void (^)(NSURL *, NSURLResponse *, NSError *))completion {
@@ -88,8 +132,10 @@ static void MSGPResourceEnd(NSUInteger identifier, NSURLResponse *response, NSEr
 }
 
 - (NSURLSessionDownloadTask *)downloadTaskWithRequest:(NSURLRequest *)request {
-    MSGPResourceStart(request.URL, request.HTTPMethod, request.HTTPBody);
-    return %orig;
+    NSUInteger identifier = MSGPResourceStart(request.URL, request.HTTPMethod, request.HTTPBody);
+    NSURLSessionDownloadTask *task = %orig;
+    MSGPObserveLanguageTask(task, identifier, request.URL, request.HTTPBody);
+    return task;
 }
 
 %end
