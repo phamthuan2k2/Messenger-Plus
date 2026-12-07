@@ -15,8 +15,7 @@ extern "C" {
 /// An empty body, or Messenger's generic fallback body.
 BOOL MSGPNotificationIsStub(UNNotificationContent *content);
 
-/// After `identifier` was posted: a real body evicts the delivered stubs of its
-/// thread or sender; a stub evicts itself when a real sibling is already shown.
+/// After a successful post, collapse only siblings with the same explicit message ID.
 void MSGPNotificationCollapse(UNUserNotificationCenter *center, UNNotificationContent *content,
                               NSString *identifier, void (^_Nullable completion)(NSUInteger dropped));
 

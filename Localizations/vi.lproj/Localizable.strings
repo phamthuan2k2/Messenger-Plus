@@ -44,6 +44,10 @@
 "sounds.restore" = "Khôi phục âm gốc";
 "sounds.error" = "Không thể nhập âm thanh";
 "sounds.failed" = "Hãy chọn tệp âm thanh hợp lệ và thử lại.";
+"sounds.preview" = "Phát thử âm thanh";
+"sounds.restoreAll" = "Khôi phục tất cả âm gốc";
+"sounds.restoreAllConfirm" = "Khôi phục cả bảy âm gốc? Những âm đã nhập sẽ bị xóa.";
+"sounds.originalMissing" = "Không tìm thấy âm gốc; tệp hiện tại được giữ nguyên.";
 "sounds.footer" = "Chọn một âm để nhập tệp. Ứng dụng dùng 29 giây đầu tiên. Nhấn × để khôi phục âm gốc.";
 "reset.confirm" = "Đặt lại";
 "reset.message" = "Tất cả tùy chọn sẽ trở về mặc định.";

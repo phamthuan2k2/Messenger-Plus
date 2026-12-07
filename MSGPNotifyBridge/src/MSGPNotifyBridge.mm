@@ -123,8 +123,11 @@ static void msgpWarmSharedContainer(void) {
 // After the exchange this selector IS the original implementation.
 - (void)msgp_addNotificationRequest:(UNNotificationRequest *)request
               withCompletionHandler:(void (^)(NSError *))completionHandler {
-	[self msgp_addNotificationRequest:request withCompletionHandler:completionHandler];
-	MSGPNotificationCollapse(self, request.content, request.identifier, nil);
+	[self msgp_addNotificationRequest:request withCompletionHandler:^(NSError *error) {
+		// A failed local notification must never cause an existing push to be removed.
+		if (!error) MSGPNotificationCollapse(self, request.content, request.identifier, nil);
+		if (completionHandler) completionHandler(error);
+	}];
 }
 
 @end
@@ -142,9 +145,8 @@ static void msgpWarmSharedContainer(void) {
 // After the swap this selector IS Messenger's original implementation.
 - (void)msgp_didReceiveNotificationRequest:(UNNotificationRequest *)request
                         withContentHandler:(void (^)(UNNotificationContent *))contentHandler {
-	UNUserNotificationCenter *center = UNUserNotificationCenter.currentNotificationCenter;
-	NSString *identifier = request.identifier;
 #if MSGP_DIAG
+	NSString *identifier = request.identifier;
 	NSString *incomingTitle = request.content.title ?: @"";
 	NSString *incomingBody = request.content.body ?: @"";
 	MSGPDiag(@"notify", @"NSE RAN id=%@ thread=%@ title='%@' body='%@' keys=%@", identifier,
@@ -157,26 +159,16 @@ static void msgpWarmSharedContainer(void) {
 		MSGPDiag(@"notify", @"NSE RESULT id=%@ after %.2fs: title='%@' body='%@'", identifier,
 		         -start.timeIntervalSinceNow, finalContent.title, finalContent.body);
 #endif
-		// Emptied content is Messenger asking iOS to hide this push, which only
-		// the filtering entitlement can honour: iOS shows the push's own text
-		// instead. Hand back a silent copy of that text, then take it down.
+		// Messenger expects a filtering entitlement and may post the decrypted
+		// message as a separate local notification. On a re-signed app that post
+		// can fail or arrive late: retain the original push as a fallback instead
+		// of unconditionally silencing and removing the first notification.
 		BOOL filtered = !finalContent.title.length && !finalContent.subtitle.length && !finalContent.body.length;
 		if (!filtered) {
 			contentHandler(finalContent);
 			return;
 		}
-		UNMutableNotificationContent *quiet = [request.content mutableCopy];
-		quiet.sound = nil;
-		quiet.interruptionLevel = UNNotificationInterruptionLevelPassive;
-		contentHandler(quiet);
-		// Delivery is asynchronous, so retry: the first attempt keeps the flash
-		// short, the later ones catch a slow delivery.
-		for (NSNumber *delay in @[ @0.1, @0.3, @1.0, @3.0 ]) {
-			dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay.doubleValue * NSEC_PER_SEC)),
-			               dispatch_get_main_queue(), ^{
-				[center removeDeliveredNotificationsWithIdentifiers:@[ identifier ]];
-			});
-		}
+		contentHandler(request.content);
 	}];
 }
 

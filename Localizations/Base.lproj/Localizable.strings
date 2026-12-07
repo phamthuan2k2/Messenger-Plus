@@ -52,6 +52,10 @@
 "sounds.restore" = "Restore original sound";
 "sounds.error" = "Could not import sound";
 "sounds.failed" = "Choose a valid audio file and try again.";
+"sounds.preview" = "Play sound";
+"sounds.restoreAll" = "Restore All Original Sounds";
+"sounds.restoreAllConfirm" = "Restore all seven sounds? Your imported replacements will be removed.";
+"sounds.originalMissing" = "The original sound is unavailable; the current file was kept.";
 "sounds.footer" = "Select a sound to import audio from Files. The first 29 seconds are used. Tap × to restore the original.";
 
 "reset.confirm" = "Reset";

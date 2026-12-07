@@ -7,13 +7,16 @@ BOOL MSGPNotificationIsStub(UNNotificationContent *content) {
     return body.length == 0 || [body isEqualToString:@"Sent a message."];
 }
 
-// The thread id is what every path shares; the emptied push can lose it, so
-// the sender in the title is the fallback.
+// A sender or thread can have multiple unread messages. Only collapse when
+// both notifications carry the same explicit message ID.
 static BOOL MSGPSameSource(UNNotificationContent *a, UNNotificationContent *b) {
-    if (a.threadIdentifier.length && [a.threadIdentifier isEqualToString:b.threadIdentifier]) {
-        return YES;
-    }
-    return a.title.length && [a.title isEqualToString:b.title];
+    id first = a.userInfo[@"mid"];
+    id second = b.userInfo[@"mid"];
+    if (![first isKindOfClass:NSString.class] || ![second isKindOfClass:NSString.class]) return NO;
+    if (![(NSString *)first length] || ![first isEqual:second]) return NO;
+    if (a.threadIdentifier.length && b.threadIdentifier.length &&
+        ![a.threadIdentifier isEqualToString:b.threadIdentifier]) return NO;
+    return YES;
 }
 
 static void MSGPForEachSibling(UNUserNotificationCenter *center, UNNotificationContent *content,
